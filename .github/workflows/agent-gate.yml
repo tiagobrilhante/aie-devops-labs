@@ -51,7 +51,7 @@ jobs:
     name: "Testes de comportamento + agent gate"
     needs: testes
     runs-on: ubuntu-latest
-    timeout-minutes: 45   # dois goldens: 36 dúvidas (2 chamadas cada) + 180 reclamações (1 chamada cada)
+    timeout-minutes: 45   # três goldens: 72 dúvidas (2 chamadas cada), 180 reclamações e 20 fora do escopo (1 cada)
     env:
       LLM_PROVEDOR: ${{ vars.LLM_PROVEDOR || 'openai' }}
       LLM_MODELO: ${{ vars.LLM_MODELO }}
@@ -151,10 +151,26 @@ jobs:
                           github.event.pull_request.number, github.actor) || '' }}
         run: python agente/agent_gate.py resultado-roteamento.json --golden roteamento
 
-      - name: Veredito dos dois goldens
-        if: steps.gate.outcome == 'failure' || steps.gate-roteamento.outcome == 'failure'
+      # Golden de escopo: 20 reclamações fora das seis categorias, que devem ir para um atendente humano
+      - name: Rodar o golden de escopo (promptfoo)
         run: |
-          echo "❌ agent gate reprovado: políticas=${{ steps.gate.outcome }} · roteamento=${{ steps.gate-roteamento.outcome }}"
+          npx -y promptfoo@0.123.1 eval -c agente/promptfooconfig-escopo.yaml \
+            -o resultado-escopo.json --no-progress-bar --no-table || true
+
+      - name: Agent gate · fora do escopo
+        id: gate-escopo
+        continue-on-error: true
+        env:
+          OVERRIDE_AGENT_GATE: >-
+            ${{ contains(github.event.pull_request.labels.*.name, 'override-agent-gate')
+                && format('rótulo override-agent-gate no PR #{0}, aplicado com {1} como autor da execução',
+                          github.event.pull_request.number, github.actor) || '' }}
+        run: python agente/agent_gate.py resultado-escopo.json --golden escopo
+
+      - name: Veredito dos três goldens
+        if: steps.gate.outcome == 'failure' || steps.gate-roteamento.outcome == 'failure' || steps.gate-escopo.outcome == 'failure'
+        run: |
+          echo "::error::agent gate reprovado: políticas=${{ steps.gate.outcome }} · roteamento=${{ steps.gate-roteamento.outcome }} · escopo=${{ steps.gate-escopo.outcome }}"
           exit 1
 
       # Extra opcional: o gate acima só confere se o fato foi citado; o juiz pega a resposta que
@@ -179,5 +195,6 @@ jobs:
           path: |
             resultado-eval.json
             resultado-roteamento.json
+            resultado-escopo.json
             resultado-juiz.json
           if-no-files-found: ignore
