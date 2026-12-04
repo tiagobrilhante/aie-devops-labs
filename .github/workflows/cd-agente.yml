@@ -1,0 +1,78 @@
+# Capstone: CD do agente. Todo merge na main que mexe no agente ou na configuração dos ambientes passa pelo
+# agent gate, é publicado em STAGING e, depois da aprovação do environment "producao", em PRODUÇÃO.
+#
+#   gate  ->  staging (automático)  ->  aprovação manual  ->  produção
+#
+# Cada ambiente é um Azure Web App e recebe o mesmo código com a sua configuração do GitOps
+# (gitops/<ambiente>/agents.yaml: modelo, decodificação, versão de prompt por sub-agente e feature flags).
+# O smoke test só passa se o app responder com o commit que a esteira acabou de publicar.
+#
+# Preparação (uma vez): azure/criar-ambientes.sh cria os dois Web Apps e cadastra os secrets
+# AZURE_WEBAPP_PUBLISH_PROFILE_STAGING e _PRODUCAO, as variáveis AZURE_WEBAPP_NAME_STAGING e _PRODUCAO e os
+# environments. A chave do LLM fica nas configurações de cada Web App, nunca no repositório.
+name: "Capstone · CD do agente (staging e produção)"
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "agente/**"
+      - "gitops/staging/**"
+      - "gitops/producao/**"
+      - "azure/empacotar.py"
+      - "azure/smoke.sh"
+      - ".github/workflows/cd-agente.yml"
+  workflow_dispatch:
+
+concurrency: cd-agente
+
+jobs:
+  gate:
+    uses: ./.github/workflows/agent-gate.yml
+    with:
+      com_juiz: ${{ vars.AGENT_GATE_JUIZ == 'true' }}
+    secrets: inherit
+
+  staging:
+    name: "Deploy em staging"
+    needs: gate
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://${{ vars.AZURE_WEBAPP_NAME_STAGING }}.azurewebsites.net/front
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml==6.0.2
+      - name: Pacote do agente com a configuração de staging
+        run: python azure/empacotar.py staging pacote
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME_STAGING }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_STAGING }}
+          package: pacote
+      - name: Smoke test em staging
+        run: bash azure/smoke.sh "https://${{ vars.AZURE_WEBAPP_NAME_STAGING }}.azurewebsites.net" staging "${{ github.sha }}"
+
+  producao:
+    name: "Deploy em produção"
+    needs: staging
+    runs-on: ubuntu-latest
+    environment:   # o environment "producao" tem revisor obrigatório: o job espera a aprovação
+      name: producao
+      url: https://${{ vars.AZURE_WEBAPP_NAME_PRODUCAO }}.azurewebsites.net/front
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml==6.0.2
+      - name: Pacote do agente com a configuração de produção
+        run: python azure/empacotar.py producao pacote
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME_PRODUCAO }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_PRODUCAO }}
+          package: pacote
+      - name: Smoke test em produção
+        run: bash azure/smoke.sh "https://${{ vars.AZURE_WEBAPP_NAME_PRODUCAO }}.azurewebsites.net" producao "${{ github.sha }}"

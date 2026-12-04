@@ -23,6 +23,8 @@ jobs:
           kubectl kustomize gitops/overlays/producao > /dev/null
       - name: Políticas (versão explícita, sem segredo, réplicas)
         run: python gitops/politicas/verificar.py
+      - name: Políticas dos agents.yaml (modelo, decodificação, prompts por sub-agente, flags, sem segredo)
+        run: python gitops/politicas/verificar_agentes.py
       - name: O que este PR muda em cada ambiente
         if: github.event_name == 'pull_request'
         run: |

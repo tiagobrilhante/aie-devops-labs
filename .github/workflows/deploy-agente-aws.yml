@@ -10,10 +10,9 @@
 #   variável AGENTE_LLM_MODELO e secret ANTHROPIC_API_KEY (o mesmo do agent gate)  (para "anthropic")
 name: "Aula 6 · Deploy do agente (AWS Lambda)"
 
+# O AWS Academy da turma foi encerrado: este deploy ficou só manual. O deploy que roda a cada merge é o
+# cd-agente.yml (Azure Web Apps, staging e produção).
 on:
-  push:
-    branches: [main]
-    paths: ["agente/**"]
   workflow_dispatch:
 
 concurrency: agente-producao-aws
