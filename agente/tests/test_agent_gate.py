@@ -7,38 +7,82 @@ import agent_gate
 LIMITES = yaml.safe_load((agent_gate.PASTA / "limites.yaml").read_text())
 
 
-def categoria(rot, rec, res):
-    return {"roteamento": rot, "recuperacao": rec, "resposta": res}
+# Regras do gate com limites fixos: os valores de limites.yaml mudam a cada calibração, a regra não.
+LIMITES_12 = {
+    "piso": {"roteamento": 0.75, "recuperacao": 0.75, "resposta": 0.75, "resolucao": 0.8},
+    "tolerancia_ruido": 0.17,
+}
+
+
+def categoria(rot, rec, res, sol=1.0):
+    return {"roteamento": rot, "recuperacao": rec, "resposta": res, "resolucao": sol}
 
 
 def test_categoria_piora_mesmo_com_media_melhor():
     """O caso fraude_vendedor do enunciado: a média sobe, mas uma categoria regride."""
-    baseline = {"fraude_vendedor": categoria(1.0, 1.0, 1.0), "entrega": categoria(0.33, 0.33, 0.33)}
-    candidato = {"fraude_vendedor": categoria(0.33, 0.33, 0.33), "entrega": categoria(1.0, 1.0, 1.0)}
+    baseline = {"fraude_vendedor": categoria(0.917, 0.917, 0.917), "entrega": categoria(0.75, 0.75, 0.75)}
+    candidato = {"fraude_vendedor": categoria(0.75, 0.917, 0.917), "entrega": categoria(1.0, 1.0, 1.0)}
 
-    assert agent_gate.media(candidato, "roteamento") == agent_gate.media(baseline, "roteamento")
-    motivos = agent_gate.avaliar(candidato, baseline, LIMITES)
-    assert any("fraude_vendedor/roteamento: regrediu" in m for m in motivos)
-
-
-def test_dois_casos_a_menos_e_ruido():
-    """Cair 2 de 6 casos (≈33 p.p.) é ruído do LLM: dentro da tolerância e acima do piso."""
-    baseline = {"entrega": categoria(0.83, 0.83, 0.83)}
-    candidato = {"entrega": categoria(0.5, 0.5, 0.5)}
-    assert agent_gate.avaliar(candidato, baseline, LIMITES) == []
+    assert agent_gate.media(candidato, "roteamento") > agent_gate.media(baseline, "roteamento")
+    motivos = agent_gate.avaliar(candidato, baseline, {**LIMITES_12, "tolerancia_ruido": 0.1})
+    assert motivos == ["fraude_vendedor/roteamento: regrediu de 92% para 75%"]
 
 
-def test_tres_casos_a_menos_e_regressao():
-    baseline = {"entrega": categoria(0.83, 0.83, 0.83)}
-    candidato = {"entrega": categoria(0.33, 0.33, 0.33)}
-    motivos = agent_gate.avaliar(candidato, baseline, LIMITES)
+def test_dois_casos_a_menos_de_12_e_ruido():
+    """Cair 2 de 12 casos (17 p.p.) é variação do LLM: dentro da tolerância e ainda no piso."""
+    baseline = {"entrega": categoria(0.917, 0.917, 0.917)}
+    candidato = {"entrega": categoria(0.75, 0.75, 0.75)}
+    assert agent_gate.avaliar(candidato, baseline, LIMITES_12) == []
+
+
+def test_tres_casos_a_menos_de_12_e_regressao():
+    baseline = {"entrega": categoria(0.917, 0.917, 0.917)}
+    candidato = {"entrega": categoria(0.667, 0.667, 0.667)}
+    motivos = agent_gate.avaliar(candidato, baseline, LIMITES_12)
     assert any("regrediu" in m for m in motivos)
     assert any("abaixo do piso" in m for m in motivos)
 
 
 def test_sem_baseline_so_vale_o_piso():
-    assert agent_gate.avaliar({"entrega": categoria(0.83, 0.83, 0.83)}, {}, LIMITES) == []
-    assert agent_gate.avaliar({"entrega": categoria(0.17, 1.0, 1.0)}, {}, LIMITES)
+    assert agent_gate.avaliar({"entrega": categoria(0.83, 0.83, 0.83)}, {}, LIMITES_12) == []
+    assert agent_gate.avaliar({"entrega": categoria(0.17, 1.0, 1.0)}, {}, LIMITES_12)
+
+
+def test_nao_sei_indevido_conta_na_resolucao():
+    """Resposta que encaminha para humano sem citar o fato, num caso que a política responde."""
+
+    def caso(resposta_ok, texto):
+        return {
+            "vars": {"categoria": "entrega"},
+            "namedScores": {"roteamento": 1, "recuperacao": 1, "resposta": resposta_ok},
+            "response": {"output": '{"resposta": "' + texto + '"}'},
+        }
+
+    casos = [
+        caso(1, "O prazo é de 5 dias úteis."),
+        caso(1, "O prazo é de 5 dias úteis. Se preferir, um atendente humano pode ajudar."),  # citou o fato
+        caso(0, "Não encontrei isso na política, vou encaminhar para um atendente humano."),  # não sei
+        caso(0, "O prazo é de 40 dias."),  # errou, mas não é um não sei
+    ]
+    taxas = agent_gate.taxas_por_categoria({"results": {"results": casos}})
+    assert taxas["entrega"]["resposta"] == 0.5
+    assert taxas["entrega"]["resolucao"] == 0.75
+    motivos = agent_gate.avaliar(taxas, {}, LIMITES_12)
+    assert "entrega/resolucao: 75% abaixo do piso de 80%" in motivos
+
+
+def test_golden_de_escopo_mede_o_encaminhamento():
+    def caso(nota):
+        return {"vars": {"categoria": "indefinida"}, "namedScores": {"encaminhamento": nota}}
+
+    resultado = {"results": {"results": [caso(1), caso(1), caso(1), caso(0)]}}
+    taxas = agent_gate.taxas_por_categoria(resultado, agent_gate.GOLDENS["escopo"]["camadas"])
+    assert taxas == {"indefinida": {"encaminhamento": 0.75}}
+    limites = LIMITES["golden_escopo"]
+    assert agent_gate.avaliar(taxas, {}, limites)  # abaixo do piso do arquivo
+    assert "| Categoria | Encaminhamento |" in agent_gate.resumo(
+        taxas, {}, [], "", "Agent gate · fora do escopo"
+    )
 
 
 def test_taxas_por_categoria_agrega_os_casos():
@@ -57,7 +101,8 @@ def test_taxas_por_categoria_agrega_os_casos():
 def test_erro_de_execucao_conta_como_reprovado():
     """Timeout ou limite do provedor não pode virar aprovação silenciosa."""
     resultado = {"results": {"results": [{"vars": {"categoria": "a"}, "namedScores": None}]}}
-    assert agent_gate.taxas_por_categoria(resultado)["a"] == categoria(0, 0, 0)
+    # sem saída não há "não sei" para contar: a falha aparece nas outras três camadas
+    assert agent_gate.taxas_por_categoria(resultado)["a"] == categoria(0, 0, 0, 1.0)
 
 
 def test_golden_de_roteamento_mede_so_o_roteamento():
@@ -154,7 +199,7 @@ def test_main_salva_a_baseline_e_a_proxima_execucao_compara(monkeypatch, tmp_pat
 
 
 def test_limites_sao_fracoes_validas():
-    for secao in (LIMITES, LIMITES["golden_roteamento"]):
+    for secao in (LIMITES, LIMITES["golden_roteamento"], LIMITES["golden_escopo"]):
         assert all(0 < piso <= 1 for piso in secao["piso"].values())
         assert 0 < secao["tolerancia_ruido"] < 1
     assert set(LIMITES["piso"]) == set(agent_gate.CAMADAS)

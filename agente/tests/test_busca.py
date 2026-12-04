@@ -37,7 +37,7 @@ def test_reforco_de_area_favorece_a_politica_da_categoria():
 
 
 def test_golden_de_politicas_com_a_categoria_certa():
-    """Com a categoria anotada, a busca acha o documento anotado nos 36 casos."""
+    """Com a categoria anotada, a busca acha o documento anotado em todos os casos."""
     with open(atendimento.PASTA / "golden" / "chamados.csv", encoding="utf-8") as f:
         linhas = list(csv.DictReader(f))
     erros = [

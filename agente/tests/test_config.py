@@ -111,8 +111,5 @@ def test_os_dois_ambientes_passam_nas_politicas():
         assert verificar.verificar(ambiente, dados) == []
     quebrado = {"ambiente": "producao", "llm": {"provedor": "x", "modelo": "latest", "api_key": "sk"}}
     erros = verificar.verificar("producao", quebrado)
-    assert (
-        any("provedor" in e for e in erros)
-        and any("segredo" in e for e in erros)
-        and any("latest" in e for e in erros)
-    )
+    for esperado in ["provedor", "segredo", "latest", "encaminhar_fora_do_escopo"]:
+        assert any(esperado in e for e in erros)
