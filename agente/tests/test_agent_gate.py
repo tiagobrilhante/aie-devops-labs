@@ -89,3 +89,72 @@ def test_golden_de_roteamento_tem_30_casos_por_categoria():
         linhas = list(csv.DictReader(f))
     assert Counter(linha["categoria"] for linha in linhas) == {c: 30 for c in atendimento.CATEGORIAS}
     assert len({linha["id"] for linha in linhas}) == 180
+
+
+def _executar(monkeypatch, tmp_path, taxa, argumentos=(), override=""):
+    """Roda o main() com um resultado sintético: uma categoria, 10 casos, a taxa pedida no roteamento."""
+    import json
+    import sys
+
+    casos = [
+        {"vars": {"categoria": "entrega"}, "namedScores": {"roteamento": 1 if i < taxa * 10 else 0}}
+        for i in range(10)
+    ]
+    resultado = tmp_path / "resultado.json"
+    resultado.write_text(json.dumps({"results": {"results": casos}}))
+    sumario = tmp_path / "sumario.md"
+    (tmp_path / "limites.yaml").write_text((agent_gate.PASTA / "limites.yaml").read_text())
+    monkeypatch.setattr(agent_gate, "PASTA", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["agent_gate.py", str(resultado), "--golden", "roteamento", *argumentos])
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(sumario))
+    monkeypatch.setenv("OVERRIDE_AGENT_GATE", override)
+    return sumario
+
+
+def test_main_aprova_e_escreve_o_resumo(monkeypatch, tmp_path):
+    sumario = _executar(monkeypatch, tmp_path, 1.0)
+    agent_gate.main()
+    assert "Aprovado" in sumario.read_text(encoding="utf-8")
+
+
+def test_main_reprova_com_codigo_de_saida_1(monkeypatch, tmp_path):
+    """É o código de saída que bloqueia o merge no GitHub Actions."""
+    import pytest
+
+    sumario = _executar(monkeypatch, tmp_path, 0.5)
+    with pytest.raises(SystemExit) as saida:
+        agent_gate.main()
+    assert saida.value.code == 1
+    assert "Reprovado" in sumario.read_text(encoding="utf-8")
+
+
+def test_main_com_override_libera_e_registra(monkeypatch, tmp_path):
+    sumario = _executar(monkeypatch, tmp_path, 0.5, override="rótulo override-agent-gate no PR #7")
+    agent_gate.main()  # não levanta SystemExit
+    texto = sumario.read_text(encoding="utf-8")
+    assert "liberado por OVERRIDE" in texto and "PR #7" in texto
+
+
+def test_main_salva_a_baseline_e_a_proxima_execucao_compara(monkeypatch, tmp_path):
+    import json
+
+    import pytest
+
+    _executar(monkeypatch, tmp_path, 1.0, ["--salvar-baseline"])
+    agent_gate.main()
+    assert json.loads((tmp_path / "baseline-roteamento.json").read_text()) == {"entrega": {"roteamento": 1.0}}
+
+    sumario = _executar(monkeypatch, tmp_path, 0.9)  # acima do piso, mas 10 p.p. abaixo da baseline
+    agent_gate.main()
+    assert "(-10%)" in sumario.read_text(encoding="utf-8")
+
+    _executar(monkeypatch, tmp_path, 0.8)  # 20 p.p. abaixo: passa da tolerância e também do piso
+    with pytest.raises(SystemExit):
+        agent_gate.main()
+
+
+def test_limites_sao_fracoes_validas():
+    for secao in (LIMITES, LIMITES["golden_roteamento"]):
+        assert all(0 < piso <= 1 for piso in secao["piso"].values())
+        assert 0 < secao["tolerancia_ruido"] < 1
+    assert set(LIMITES["piso"]) == set(agent_gate.CAMADAS)

@@ -49,3 +49,54 @@ def test_atender_devolve_o_contrato_esperado():
     resultado = atendimento.atender("Abri a caixa e estava vazia")
     assert set(resultado) == {"categoria", "documento", "resposta", "prompt_versao", "modelo"}
     assert json.dumps(resultado)  # serializável para o promptfoo e para a API
+
+
+def test_roteador_descreve_todas_as_categorias():
+    """Categoria sem definição no prompt nunca é escolhida: o roteador precisa conhecer as seis."""
+    for categoria in atendimento.CATEGORIAS:
+        assert f"- {categoria}:" in atendimento.prompt("roteador")
+
+
+def test_texto_do_cliente_nao_expande_variaveis_do_template():
+    """O chamado entra por último: um "{{contexto}}" digitado pelo cliente fica como texto."""
+    texto = atendimento.preencher("{{contexto}} | {{chamado}}", contexto="política", chamado="{{contexto}}")
+    assert texto == "política | {{contexto}}"
+
+
+def test_roteador_recebe_o_chamado_e_limite_curto(monkeypatch):
+    visto = {}
+
+    def falso(prompt, **kwargs):
+        visto.update(prompt=prompt, **kwargs)
+        return '{"categoria": "entrega"}'
+
+    monkeypatch.setattr(llm, "completar", falso)
+    atendimento.classificar("cadê meu pedido")
+    assert visto["prompt"].rstrip().endswith("Chamado: cadê meu pedido")
+    assert visto["max_tokens"] == 30
+
+
+def test_categoria_indefinida_ainda_recupera_um_documento(monkeypatch):
+    """Roteador sem resposta válida não derruba o atendimento: a busca decide só pelo texto."""
+    monkeypatch.setattr(llm, "completar", lambda *a, **k: "não sei")
+    resultado = atendimento.atender("o rastreio está parado há mais de uma semana")
+    assert resultado["categoria"] == "indefinida"
+    assert resultado["documento"] == "entrega.md"
+
+
+def test_especialista_recebe_a_politica_recuperada(monkeypatch):
+    prompts = []
+
+    def falso(prompt, **kwargs):
+        prompts.append(prompt)
+        return '{"categoria": "fraude_vendedor"}' if len(prompts) == 1 else " Resposta. "
+
+    monkeypatch.setattr(llm, "completar", falso)
+    resultado = atendimento.atender("o vendedor pediu pix por fora e sumiu")
+    assert atendimento.politicas()["fraude_vendedor.md"] in prompts[1]
+    assert "o vendedor pediu pix por fora e sumiu" in prompts[1]
+    assert resultado["resposta"] == "Resposta."  # sem espaços nas pontas
+
+
+def test_chamado_vazio_nao_quebra():
+    assert atendimento.atender("")["documento"].endswith(".md")
