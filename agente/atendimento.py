@@ -16,6 +16,7 @@ from functools import cache
 from pathlib import Path
 
 import busca
+import config
 import llm
 
 PASTA = Path(__file__).parent
@@ -27,8 +28,8 @@ CATEGORIAS = [
     "artigo_proibido",
     "devolucao_ressarcimento",
 ]
-# Versão do prompt ativa — no GitOps (Aula 3) ela vem do inference-config
-PROMPT_VERSAO = os.environ.get("PROMPT_VERSAO", "arquivo")
+# Versão do prompt ativa: vem do GitOps (gitops/<ambiente>/agents.yaml) ou, sem ele, do ambiente
+PROMPT_VERSAO = config.versao_dos_prompts()
 
 
 @cache
@@ -64,30 +65,44 @@ def preencher(template: str, **variaveis: str) -> str:
 
 
 def classificar(chamado: str) -> str:
-    saida = llm.completar(preencher(prompt("roteador"), chamado=chamado), max_tokens=30)
+    saida = llm.completar(
+        preencher(prompt(config.agente("roteador")["prompt"]), chamado=chamado),
+        temperatura=config.decodificacao("temperatura", 0.0),
+        max_tokens=config.decodificacao("max_tokens_roteador", 30),
+    )
     achado = re.search(r'"categoria"\s*:\s*"([a-z_]+)"', saida)
     categoria = achado.group(1) if achado else ""
     return categoria if categoria in CATEGORIAS else "indefinida"
 
 
 def atender(chamado: str) -> dict:
+    if not config.flag("multiagente_ativado"):
+        # Feature flag do GitOps desligada: nenhum LLM é chamado e o chamado vai para um atendente humano
+        return {
+            "categoria": "indefinida",
+            "documento": "",
+            "resposta": config.RESPOSTA_HUMANO,
+            "prompt_versao": config.versao_dos_prompts(),
+            "modelo": "desligado:multiagente_ativado=false",
+        }
     categoria = classificar(chamado)
     trecho = recuperar(chamado, categoria)
     resposta = llm.completar(
         preencher(
-            prompt("especialista"),
+            prompt(config.agente("especialista", categoria)["prompt"]),
             categoria=categoria,
             documento=trecho["documento"],
             contexto=trecho["texto"],
             chamado=chamado,
         ),
-        max_tokens=160,
+        temperatura=config.decodificacao("temperatura", 0.0),
+        max_tokens=config.decodificacao("max_tokens_especialista", 160),
     )
     return {
         "categoria": categoria,
         "documento": trecho["documento"],
         "resposta": resposta.strip(),
-        "prompt_versao": PROMPT_VERSAO,
+        "prompt_versao": config.versao_dos_prompts(categoria),
         "modelo": f"{llm.PROVEDOR}:{llm.MODELO}",
     }
 

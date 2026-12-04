@@ -25,6 +25,8 @@ import json
 import os
 import re
 
+import config  # noqa: F401  aplica o agents.yaml do ambiente antes de ler as variáveis abaixo
+
 # "or": no Actions a variável chega VAZIA quando não foi configurada, e vazio vale o padrão
 PROVEDOR = os.environ.get("LLM_PROVEDOR") or "openai"
 _PADRAO = {
@@ -70,6 +72,12 @@ def _anthropic(prompt: str, max_tokens: int) -> str:
     return "".join(bloco.text for bloco in resposta.content if bloco.type == "text")
 
 
+def _top_p(chave: str) -> dict:
+    """top_p só é enviado quando o GitOps (ou LLM_TOP_P) define um valor."""
+    valor = os.environ.get("LLM_TOP_P")
+    return {chave: float(valor)} if valor else {}
+
+
 def _openai(prompt: str, temperatura: float, max_tokens: int) -> str:
     global _cliente
     if _cliente is None:
@@ -85,6 +93,7 @@ def _openai(prompt: str, temperatura: float, max_tokens: int) -> str:
         temperature=temperatura,
         max_tokens=max_tokens,
         seed=int(os.environ.get("LLM_SEED", "42")),  # reduz o ruído entre execuções do gate
+        **_top_p("top_p"),
     )
     return resposta.choices[0].message.content or ""
 
@@ -98,7 +107,7 @@ def _bedrock(prompt: str, temperatura: float, max_tokens: int) -> str:
     resposta = _cliente.converse(
         modelId=MODELO,
         messages=[{"role": "user", "content": [{"text": prompt}]}],
-        inferenceConfig={"temperature": temperatura, "maxTokens": max_tokens},
+        inferenceConfig={"temperature": temperatura, "maxTokens": max_tokens, **_top_p("topP")},
     )
     return resposta["output"]["message"]["content"][0]["text"]
 
