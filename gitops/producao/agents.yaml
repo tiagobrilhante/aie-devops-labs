@@ -4,11 +4,16 @@
 # prompt de cada sub-agente e as feature flags. A esteira (cd-agente.yml) empacota este arquivo junto com o
 # agente, e o agente lê na subida. Mudar o ambiente é mudar este arquivo por pull request.
 # Segredo não entra aqui: a chave do LLM fica nas configurações do Web App.
+#
+# Provedor: as evidências do capstone foram coletadas com Claude Haiku 5.5 neste ambiente (até o PR #22).
+# Depois disso a produção voltou para o provedor simulado, que não chama LLM e não gera custo. O staging
+# continua com Claude, porque é a configuração de staging que o agent gate avalia. Para usar outro provedor,
+# troque provedor e modelo aqui e grave a chave nas configurações do Web App (passo a passo no README).
 ambiente: producao
 
 llm:
-  provedor: anthropic          # anthropic | openai | bedrock | simulado
-  modelo: claude-haiku-5-5
+  provedor: simulado           # anthropic | openai | bedrock | simulado
+  modelo: regras-v1
   decodificacao:
     esforco: low               # Anthropic: os modelos atuais não aceitam temperature nem top_p
     temperatura: 0.0           # provedores compatíveis com OpenAI e Bedrock
