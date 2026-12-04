@@ -1,0 +1,29 @@
+Repositório do GitHub: tiagobrilhante/aie-devops-labs
+Conta do Azure:        <conta-fiap>
+Assinatura:            Azure for Students - Brilhante
+Regiões a tentar: brazilsouth canadacentral chilecentral eastus northcentralus 
+brazilsouth ... ok
+
+Criando o Web App 'agente-quantum-5786-staging' (staging) em brazilsouth ...
+  chave da Anthropic gravada nas configurações do app
+
+Criando o Web App 'agente-quantum-5786' (producao) em brazilsouth ...
+  chave da Anthropic gravada nas configurações do app
+
+Ligando o GitHub (tiagobrilhante/aie-devops-labs) ...
+  environment staging
+  environment producao (com você como revisor obrigatório)
+  secret AZURE_WEBAPP_PUBLISH_PROFILE_STAGING
+  secret AZURE_WEBAPP_PUBLISH_PROFILE_PRODUCAO
+  variável AZURE_WEBAPP_NAME_STAGING
+  variável AZURE_WEBAPP_NAME_PRODUCAO
+
+Ambientes criados
+  Região:    brazilsouth
+  Grupo:     rg-aie-capstone-brazilsouth
+  Plano:     plano-aie (B1, dividido pelos dois apps)
+  Staging:   https://agente-quantum-5786-staging.azurewebsites.net/
+  Produção:  https://agente-quantum-5786.azurewebsites.net/
+  Chave LLM: gravada nos dois apps
+
+  Para apagar tudo no fim:  az group delete -n rg-aie-capstone-brazilsouth --yes
