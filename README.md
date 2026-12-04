@@ -3,6 +3,54 @@
 Código-base dos laboratórios da disciplina **Deploy and CI/CD** do MBA AI Engineering (FIAP).
 Use **Use this template → Create a new repository** (público) e trabalhe no seu.
 
+## Capstone: Quantum Commerce em produção
+
+Trabalho final do grupo **Tenho Medo de Grupos** (turma 2AIER): a esteira que publica o agente de atendimento da
+Quantum Commerce e impede que uma mudança de prompt, modelo ou política chegue ao cliente sem provar que não piorou
+o atendimento.
+
+| O quê | Onde |
+| --- | --- |
+| Agente em produção (front, provedor simulado) | https://agente-quantum-5786.azurewebsites.net/front |
+| Agente em staging (front, Claude Haiku 5.5) | https://agente-quantum-5786-staging.azurewebsites.net/front |
+| Documento com GitOps, rollout e book de métricas | [`explicação/capstone/entrega/`](explicação/capstone/entrega/) |
+| Links da entrega e roteiro do pitch | [`explicação/capstone/entrega/`](explicação/capstone/entrega/) |
+| Plano de testes e prompts usados para gerá-lo | [`explicação/capstone/plano-de-testes/`](explicação/capstone/plano-de-testes/) |
+| Prints e logs das execuções | [`explicação/capstone/evidencias/`](explicação/capstone/evidencias/) |
+
+**A esteira.** Todo pull request roda lint, testes unitários e o agent gate (`agent-gate.yml`), que é check
+obrigatório da `main`. O merge dispara o CD (`cd-agente.yml`): gate, deploy em staging, aprovação do environment
+`producao` e deploy em produção, os dois no Azure Web Apps.
+
+**O gate.** Três goldens em `agente/golden/`: 72 dúvidas de política (12 por categoria), 180 reclamações reais e 20
+chamados fora do escopo. Os pisos por categoria e a tolerância ficam em `agente/limites.yaml`. Uma categoria abaixo
+do piso, ou em queda além da tolerância, bloqueia o merge mesmo que a média geral melhore.
+
+**GitOps.** `gitops/staging/agents.yaml` e `gitops/producao/agents.yaml` declaram o modelo, os parâmetros de
+decodificação, a versão de prompt de cada sub-agente e as feature flags de cada ambiente. O gate testa a
+configuração de staging, e o deploy empacota o arquivo do ambiente junto com o agente.
+
+**O que está no ar.** As evidências foram coletadas com o Claude Haiku 5.5 nos dois ambientes. Depois disso a
+produção voltou para o provedor `simulado`, que não chama LLM e não gera custo (PR #23). O staging continua com o
+Claude, porque é a configuração de staging que o gate avalia. O roteador está na v3 nos dois ambientes (PR #22).
+
+### Como rodar com o seu provedor e a sua chave
+
+O provedor de LLM é configuração, não código. Para avaliar com outro modelo:
+
+1. Faça um fork e crie os ambientes com `bash azure/criar-ambientes.sh` (precisa de `az login` e `gh auth login`).
+   O script cria os dois Web Apps e cadastra secrets, variáveis e environments.
+2. Em `gitops/staging/agents.yaml` e `gitops/producao/agents.yaml`, troque `llm.provedor` e `llm.modelo`. Os
+   provedores aceitos são `anthropic`, `openai` (qualquer API compatível, com a variável `LLM_BASE_URL`), `bedrock` e
+   `simulado`, que responde por regras e não precisa de chave.
+3. Cadastre a chave como secret do repositório (`ANTHROPIC_API_KEY`, ou `LLM_API_KEY` para APIs compatíveis com
+   OpenAI) e nas configurações dos dois Web Apps. A chave nunca vai para o Git.
+4. Rode o gate três vezes e recalibre `agente/limites.yaml` e as baselines: os pisos atuais foram medidos com o
+   Claude Haiku 5.5.
+
+Para rodar só o agente, sem nuvem: `LLM_PROVEDOR=simulado uvicorn app:app` dentro de `agente/` e abra
+`http://localhost:8000/front`.
+
 ## Qual stack em cada lab
 
 A regra da disciplina: **AWS Academy primeiro; GitHub Actions + Azure Web Apps quando o Academy não
@@ -58,9 +106,10 @@ navegador (detalhes no roteiro). **Não** traga a pasta `.github` inteira: ela s
 ## Estrutura
 
 ```text
-azure/           Aula 6     — criar-webapp.sh: cria o Web App descobrindo uma região permitida
+azure/           Aula 6     — criar-webapp.sh e criar-ambientes.sh (staging e produção), empacotar.py, smoke.sh
 classificador/   Aulas 2 e 4 — classificador de avaliações (treino, model gate, serviço Lambda, canary)
 gitops/          Aula 3     — Kustomize (base + overlays), Argo CD, policy-as-code do PR
+                 Capstone:    staging/agents.yaml e producao/agents.yaml, o que está ativo em cada ambiente
 mlops/           Aula 5     — MLflow: registro de modelo, promoção por alias, Prompt Registry
 agente/          Aulas 5–6  — agente de atendimento (Quantum Commerce), golden dataset, agent gate
 .github/         workflows de cada aula
