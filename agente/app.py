@@ -4,7 +4,7 @@ uvicorn app:app --reload            (de dentro de agente/)
 POST /chamado {"texto": "..."}
 """
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 import atendimento
@@ -25,4 +25,7 @@ def saude() -> dict:
 
 @app.post("/chamado")
 def chamado(dados: Chamado) -> dict:
-    return atendimento.atender(dados.texto)
+    try:
+        return atendimento.atender(dados.texto)
+    except Exception as erro:  # falha do LLM vira 502 com o motivo, como no handler do Lambda
+        raise HTTPException(502, f"falha ao atender: {type(erro).__name__}: {erro}") from erro
