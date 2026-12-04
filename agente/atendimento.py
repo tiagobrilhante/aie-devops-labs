@@ -86,6 +86,16 @@ def atender(chamado: str) -> dict:
             "modelo": "desligado:multiagente_ativado=false",
         }
     categoria = classificar(chamado)
+    if categoria == "indefinida" and config.flag("encaminhar_fora_do_escopo"):
+        # Fora das seis categorias (ou roteador sem resposta válida): nenhum especialista responde.
+        # Errar para um atendente humano é mais seguro que responder com a política errada.
+        return {
+            "categoria": categoria,
+            "documento": "",
+            "resposta": config.RESPOSTA_HUMANO,
+            "prompt_versao": config.versao_dos_prompts(),
+            "modelo": f"{llm.PROVEDOR}:{llm.MODELO}",
+        }
     trecho = recuperar(chamado, categoria)
     resposta = llm.completar(
         preencher(
