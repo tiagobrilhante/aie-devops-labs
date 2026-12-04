@@ -51,10 +51,13 @@ def test_atender_devolve_o_contrato_esperado():
     assert json.dumps(resultado)  # serializável para o promptfoo e para a API
 
 
-def test_roteador_descreve_todas_as_categorias():
+@pytest.mark.parametrize("versao", ["roteador", "roteador-v3"])
+def test_roteador_descreve_todas_as_categorias(versao):
     """Categoria sem definição no prompt nunca é escolhida: o roteador precisa conhecer as seis."""
+    texto = atendimento.prompt(versao)
     for categoria in atendimento.CATEGORIAS:
-        assert f"- {categoria}:" in atendimento.prompt("roteador")
+        assert f"- {categoria}:" in texto
+    assert "{{chamado}}" in texto and "Responda APENAS com JSON" in texto
 
 
 def test_texto_do_cliente_nao_expande_variaveis_do_template():
