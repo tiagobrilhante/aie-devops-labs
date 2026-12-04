@@ -18,8 +18,8 @@ llm:
 
 agentes:
   roteador:
-    prompt: roteador-v3        # arquivo agente/prompts/roteador-v3.txt (candidato; produção segue no v2)
-    versao: v3
+    prompt: roteador-v4        # REGRESSÃO DELIBERADA: o v4 é o v3 sem a classe fraude_vendedor
+    versao: v4
   especialistas:
     entrega:                 {prompt: especialista, versao: v1}
     divergente_defeito:      {prompt: especialista, versao: v1}
