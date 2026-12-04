@@ -1,1 +1,38 @@
-{}
+{
+  "artigo_proibido": {
+    "roteamento": 1.0,
+    "recuperacao": 1.0,
+    "resposta": 1.0,
+    "resolucao": 1.0
+  },
+  "devolucao_ressarcimento": {
+    "roteamento": 1.0,
+    "recuperacao": 1.0,
+    "resposta": 1.0,
+    "resolucao": 1.0
+  },
+  "divergente_defeito": {
+    "roteamento": 1.0,
+    "recuperacao": 1.0,
+    "resposta": 1.0,
+    "resolucao": 1.0
+  },
+  "entrega": {
+    "roteamento": 1.0,
+    "recuperacao": 1.0,
+    "resposta": 1.0,
+    "resolucao": 1.0
+  },
+  "falsificado": {
+    "roteamento": 0.917,
+    "recuperacao": 0.917,
+    "resposta": 0.917,
+    "resolucao": 1.0
+  },
+  "fraude_vendedor": {
+    "roteamento": 0.917,
+    "recuperacao": 0.917,
+    "resposta": 0.917,
+    "resolucao": 0.917
+  }
+}
