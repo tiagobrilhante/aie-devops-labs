@@ -30,3 +30,4 @@ agentes:
 
 feature_flags:
   multiagente_ativado: true    # false: nenhum LLM é chamado e todo chamado vai para um atendente humano
+  encaminhar_fora_do_escopo: true   # true: chamado fora das seis categorias vai para um atendente humano
