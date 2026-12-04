@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atendimento Quantum Commerce</title>
+<style>
+  :root { --tinta: #14213d; --fundo: #f4f1ea; --papel: #fffdf8; --linha: #d9d2c3; --acento: #c2410c; --apoio: #5b6478; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--tinta); font: 16px/1.5 Georgia, "Times New Roman", serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; }
+  header { border-bottom: 2px solid var(--tinta); padding-bottom: 14px; margin-bottom: 26px; }
+  h1 { font-size: 30px; margin: 0 0 4px; letter-spacing: -0.5px; }
+  header p { margin: 0; color: var(--apoio); }
+  #ambiente { font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; color: var(--apoio); margin-top: 10px; }
+  #ambiente b { color: var(--acento); text-transform: uppercase; }
+  label { display: block; font-weight: bold; margin-bottom: 8px; }
+  textarea { width: 100%; min-height: 130px; padding: 12px; border: 1px solid var(--linha); background: var(--papel);
+             color: var(--tinta); font: inherit; resize: vertical; }
+  textarea:focus, button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+  .exemplos { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 18px; }
+  .exemplos button { background: none; border: 1px solid var(--linha); color: var(--apoio); padding: 5px 10px;
+                     font: 13px/1.3 inherit; cursor: pointer; }
+  .exemplos button:hover { border-color: var(--tinta); color: var(--tinta); }
+  #enviar { background: var(--tinta); color: var(--papel); border: 0; padding: 12px 26px; font: bold 16px inherit; cursor: pointer; }
+  #enviar:disabled { opacity: .5; cursor: wait; }
+  #resultado { margin-top: 30px; background: var(--papel); border: 1px solid var(--linha); border-left: 4px solid var(--acento);
+               padding: 18px 20px; display: none; }
+  #resultado h2 { margin: 0 0 10px; font-size: 18px; }
+  #resposta { margin: 0 0 16px; font-size: 18px; white-space: pre-wrap; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0;
+       font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; color: var(--apoio); }
+  dt { font-weight: bold; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  #erro { margin-top: 20px; color: #9f1239; display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Atendimento Quantum Commerce</h1>
+    <p>Descreva o problema com o seu pedido. O agente classifica o chamado, consulta a política e responde.</p>
+    <div id="ambiente">carregando o ambiente...</div>
+  </header>
+
+  <form id="formulario">
+    <label for="texto">Seu chamado</label>
+    <textarea id="texto" maxlength="2000" required placeholder="Exemplo: meu pedido está atrasado há 6 dias úteis"></textarea>
+    <div class="exemplos" aria-label="Exemplos de chamado">
+      <button type="button">Meu pedido está atrasado há 6 dias úteis, o que eu faço?</button>
+      <button type="button">O vendedor pediu Pix por fora da plataforma e sumiu</button>
+      <button type="button">O tênis veio com a logo torta, parece réplica. Como denuncio?</button>
+      <button type="button">Me arrependi da compra, posso devolver?</button>
+    </div>
+    <button id="enviar" type="submit">Enviar chamado</button>
+  </form>
+
+  <section id="resultado" aria-live="polite">
+    <h2>Resposta do agente</h2>
+    <p id="resposta"></p>
+    <dl>
+      <dt>categoria</dt><dd id="categoria"></dd>
+      <dt>política</dt><dd id="documento"></dd>
+      <dt>prompts</dt><dd id="prompt_versao"></dd>
+      <dt>modelo</dt><dd id="modelo"></dd>
+      <dt>tempo</dt><dd id="tempo"></dd>
+    </dl>
+  </section>
+  <p id="erro" role="alert"></p>
+</main>
+<script>
+  const el = (id) => document.getElementById(id);
+
+  fetch("/").then((r) => r.json()).then((s) => {
+    el("ambiente").innerHTML = "";
+    const b = document.createElement("b");
+    b.textContent = s.ambiente;
+    el("ambiente").append("ambiente ", b, " · commit " + String(s.commit).slice(0, 7) + " · " + s.modelo + " · " + s.prompt_versao);
+  }).catch(() => { el("ambiente").textContent = "não foi possível ler o ambiente"; });
+
+  document.querySelectorAll(".exemplos button").forEach((botao) =>
+    botao.addEventListener("click", () => { el("texto").value = botao.textContent; el("texto").focus(); }));
+
+  el("formulario").addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    el("erro").style.display = "none";
+    el("enviar").disabled = true;
+    el("enviar").textContent = "Atendendo...";
+    const inicio = performance.now();
+    try {
+      const resposta = await fetch("/chamado", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ texto: el("texto").value }),
+      });
+      const corpo = await resposta.json();
+      if (!resposta.ok) throw new Error(typeof corpo.detail === "string" ? corpo.detail : "chamado inválido");
+      el("resposta").textContent = corpo.resposta;
+      for (const campo of ["categoria", "documento", "prompt_versao", "modelo"]) el(campo).textContent = corpo[campo] || "-";
+      el("tempo").textContent = ((performance.now() - inicio) / 1000).toFixed(1) + " s";
+      el("resultado").style.display = "block";
+    } catch (erro) {
+      el("erro").textContent = "Não foi possível atender agora: " + erro.message;
+      el("erro").style.display = "block";
+    } finally {
+      el("enviar").disabled = false;
+      el("enviar").textContent = "Enviar chamado";
+    }
+  });
+</script>
+</body>
+</html>

@@ -5,3 +5,4 @@
 # Áreas de maior risco têm regra explícita (Aulas 3 e 6)
 /agente/prompts/ @tiagobrilhante
 /gitops/overlays/producao/ @tiagobrilhante
+/gitops/producao/ @tiagobrilhante

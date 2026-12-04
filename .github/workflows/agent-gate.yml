@@ -16,7 +16,12 @@ name: "Aula 6 · Agent gate"
 
 on:
   pull_request:
-    paths: ["agente/**", ".github/workflows/agent-gate.yml"]
+    paths:
+      - "agente/**"
+      - "gitops/staging/**"
+      - "gitops/producao/**"
+      - "azure/empacotar.py"
+      - ".github/workflows/agent-gate.yml"
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
@@ -63,6 +68,12 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: "22" }
       - run: pip install -r requirements.txt
+
+      # O gate testa o que vai para staging: modelo, decodificação, prompts e flags de gitops/staging/agents.yaml
+      - name: Configuração de staging (GitOps)
+        run: |
+          python azure/empacotar.py staging "$RUNNER_TEMP/pacote-gate"
+          echo "AGENTS_CONFIG=$RUNNER_TEMP/pacote-gate/agents.json" >> "$GITHUB_ENV"
 
       # --- Ollama: só quando nenhum provedor externo foi configurado ---
       - name: Cache dos modelos do Ollama

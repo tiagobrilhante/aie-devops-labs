@@ -1,0 +1,32 @@
+# Multiagente de atendimento em PRODUÇÃO. O deploy espera a aprovação do environment "producao".
+#
+# Este arquivo declara o que está ativo no ambiente: o modelo, os parâmetros de decodificação, a versão de
+# prompt de cada sub-agente e as feature flags. A esteira (cd-agente.yml) empacota este arquivo junto com o
+# agente, e o agente lê na subida. Mudar o ambiente é mudar este arquivo por pull request.
+# Segredo não entra aqui: a chave do LLM fica nas configurações do Web App.
+ambiente: producao
+
+llm:
+  provedor: anthropic          # anthropic | openai | bedrock | simulado
+  modelo: claude-haiku-5-5
+  decodificacao:
+    esforco: low               # Anthropic: os modelos atuais não aceitam temperature nem top_p
+    temperatura: 0.0           # provedores compatíveis com OpenAI e Bedrock
+    top_p: 1.0                 # provedores compatíveis com OpenAI e Bedrock
+    max_tokens_roteador: 30
+    max_tokens_especialista: 160
+
+agentes:
+  roteador:
+    prompt: roteador           # arquivo agente/prompts/roteador.txt
+    versao: v2
+  especialistas:
+    entrega:                 {prompt: especialista, versao: v1}
+    divergente_defeito:      {prompt: especialista, versao: v1}
+    fraude_vendedor:         {prompt: especialista, versao: v1}
+    falsificado:             {prompt: especialista, versao: v1}
+    artigo_proibido:         {prompt: especialista, versao: v1}
+    devolucao_ressarcimento: {prompt: especialista, versao: v1}
+
+feature_flags:
+  multiagente_ativado: true    # false: nenhum LLM é chamado e todo chamado vai para um atendente humano
