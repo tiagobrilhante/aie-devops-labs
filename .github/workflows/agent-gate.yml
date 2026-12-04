@@ -15,13 +15,10 @@
 name: "Aula 6 · Agent gate"
 
 on:
+  # Sem filtro de paths: o gate é um check OBRIGATÓRIO da main, e um check obrigatório que não roda fica
+  # pendente para sempre. O job "alteracoes" decide se o PR mexe no agente; se não mexe, os outros jobs são
+  # pulados, e job pulado conta como aprovado na regra da branch.
   pull_request:
-    paths:
-      - "agente/**"
-      - "gitops/staging/**"
-      - "gitops/producao/**"
-      - "azure/empacotar.py"
-      - ".github/workflows/agent-gate.yml"
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
@@ -36,8 +33,33 @@ on:
         default: false
 
 jobs:
+  alteracoes:
+    name: "O PR mexe no agente?"
+    runs-on: ubuntu-latest
+    outputs:
+      agente: ${{ steps.filtro.outputs.agente }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: filtro
+        env:
+          EVENTO: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          # Fora de PR (deploy, execução manual) o gate sempre roda
+          if [ "$EVENTO" != "pull_request" ]; then echo "agente=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git diff --name-only "origin/$BASE...HEAD" > mudou.txt
+          if grep -qE '^(agente/|gitops/staging/|gitops/producao/|azure/empacotar\.py$|\.github/workflows/agent-gate\.yml$)' mudou.txt; then
+            echo "agente=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "agente=false" >> "$GITHUB_OUTPUT"
+            echo "Este PR não mexe no agente nem na configuração dos ambientes: o agent gate foi dispensado." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   testes:
     name: "Lint e testes unitários"
+    needs: alteracoes
+    if: needs.alteracoes.outputs.agente == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -49,7 +71,8 @@ jobs:
 
   agent-gate:
     name: "Testes de comportamento + agent gate"
-    needs: testes
+    needs: [alteracoes, testes]
+    if: needs.alteracoes.outputs.agente == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45   # três goldens: 72 dúvidas (2 chamadas cada), 180 reclamações e 20 fora do escopo (1 cada)
     env:
