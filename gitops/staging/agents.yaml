@@ -18,8 +18,8 @@ llm:
 
 agentes:
   roteador:
-    prompt: roteador           # arquivo agente/prompts/roteador.txt
-    versao: v2
+    prompt: roteador-v3        # arquivo agente/prompts/roteador-v3.txt (candidato; produção segue no v2)
+    versao: v3
   especialistas:
     entrega:                 {prompt: especialista, versao: v1}
     divergente_defeito:      {prompt: especialista, versao: v1}
@@ -30,3 +30,4 @@ agentes:
 
 feature_flags:
   multiagente_ativado: true    # false: nenhum LLM é chamado e todo chamado vai para um atendente humano
+  encaminhar_fora_do_escopo: true   # true: chamado fora das seis categorias vai para um atendente humano

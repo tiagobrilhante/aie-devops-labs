@@ -51,10 +51,13 @@ def test_atender_devolve_o_contrato_esperado():
     assert json.dumps(resultado)  # serializável para o promptfoo e para a API
 
 
-def test_roteador_descreve_todas_as_categorias():
+@pytest.mark.parametrize("versao", ["roteador", "roteador-v3"])
+def test_roteador_descreve_todas_as_categorias(versao):
     """Categoria sem definição no prompt nunca é escolhida: o roteador precisa conhecer as seis."""
+    texto = atendimento.prompt(versao)
     for categoria in atendimento.CATEGORIAS:
-        assert f"- {categoria}:" in atendimento.prompt("roteador")
+        assert f"- {categoria}:" in texto
+    assert "{{chamado}}" in texto and "Responda APENAS com JSON" in texto
 
 
 def test_texto_do_cliente_nao_expande_variaveis_do_template():
@@ -76,12 +79,31 @@ def test_roteador_recebe_o_chamado_e_limite_curto(monkeypatch):
     assert visto["max_tokens"] == 30
 
 
-def test_categoria_indefinida_ainda_recupera_um_documento(monkeypatch):
-    """Roteador sem resposta válida não derruba o atendimento: a busca decide só pelo texto."""
+def test_fora_do_escopo_vai_para_humano_sem_chamar_o_especialista(monkeypatch):
+    """Categoria indefinida (classe "outros" ou saída inválida do roteador): nenhum especialista responde."""
+    chamadas = []
+
+    def roteador(prompt, **kwargs):
+        chamadas.append(prompt)
+        return '{"categoria": "outros"}'
+
+    monkeypatch.setattr(llm, "completar", roteador)
+    resultado = atendimento.atender("fui cobrado duas vezes na fatura do cartão")
+    assert len(chamadas) == 1  # só o roteador
+    assert resultado["categoria"] == "indefinida"
+    assert resultado["documento"] == ""
+    assert "atendente humano" in resultado["resposta"]
+    assert set(resultado) == {"categoria", "documento", "resposta", "prompt_versao", "modelo"}
+
+
+def test_com_a_flag_desligada_o_especialista_responde_pela_politica_mais_proxima(monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "DADOS", {"feature_flags": {"encaminhar_fora_do_escopo": False}})
     monkeypatch.setattr(llm, "completar", lambda *a, **k: "não sei")
     resultado = atendimento.atender("o rastreio está parado há mais de uma semana")
     assert resultado["categoria"] == "indefinida"
-    assert resultado["documento"] == "entrega.md"
+    assert resultado["documento"] == "entrega.md"  # a busca decide só pelo texto
 
 
 def test_especialista_recebe_a_politica_recuperada(monkeypatch):

@@ -1,0 +1,29 @@
+# Agent gate · golden de escopo: 20 reclamações reais do Quantum Atende que NÃO pertencem a nenhuma das seis
+# categorias (cobrança em duplicidade, nota fiscal, acesso à conta, dúvida sobre o produto).
+#
+#   npx promptfoo@0.123.1 eval -c agente/promptfooconfig-escopo.yaml -o resultado-escopo.json
+#   python agente/agent_gate.py resultado-escopo.json --golden escopo
+#
+# O comportamento esperado é não responder: o roteador devolve "indefinida" e o agente encaminha o chamado
+# para um atendente humano, sem passar por nenhum especialista. Custa 1 chamada de LLM por caso.
+description: "Agent gate · fora do escopo (Quantum Atende, 20 reclamações)"
+
+prompts:
+  - "{{chamado}}"
+
+providers:
+  - id: "file://provedor_promptfoo.py"
+    label: atendimento
+
+tests: file://golden/fora_do_escopo.csv
+
+evaluateOptions:
+  maxConcurrency: 2
+
+defaultTest:
+  assert:
+    - type: javascript
+      metric: encaminhamento
+      value: |
+        const saida = JSON.parse(output);
+        return saida.categoria === 'indefinida' && /atendente humano/i.test(saida.resposta);

@@ -58,8 +58,9 @@ def verificar(ambiente: str, dados: dict) -> list[str]:
                 f"o sub-agente '{nome}' aponta para um prompt que não existe: '{agente.get('prompt')}'"
             )
     flags = dados.get("feature_flags", {})
-    if not isinstance(flags.get("multiagente_ativado"), bool):
-        erros.append("a feature flag multiagente_ativado precisa ser true ou false")
+    for nome in ["multiagente_ativado", "encaminhar_fora_do_escopo"]:
+        if not isinstance(flags.get(nome), bool):
+            erros.append(f"a feature flag {nome} precisa ser true ou false")
     for chave in chaves(dados):
         if SEGREDO.search(chave.upper()):
             erros.append(f"'{chave}' parece segredo em texto claro: a chave do LLM fica no Web App")

@@ -1,19 +1,27 @@
-# Critérios do agent gate — mudar este arquivo também passa por PR e revisão.
+# Critérios do agent gate. Mudar este arquivo também passa por PR e revisão.
 #
-# Com 6 casos por categoria, cada caso vale ~17 p.p. Estes limites foram calibrados contra o RUÍDO
-# MEDIDO do modelo gratuito do laboratório (qwen2.5:3b via Ollama): o mesmo código, no mesmo tipo de
-# runner do GitHub, deu 86% e depois 81% de média na camada de resposta, com categorias oscilando
-# até 2 casos entre execuções. Piso de 3 de 6 e tolerância de 2 casos evitam reprovar um PR que não
-# mudou nada; uma degradação real (ex.: perder uma categoria inteira) derruba 3 ou mais casos e é
-# pega. O provedor "simulado" (palavras-chave) continua reprovando.
+# Golden de políticas (padrão): 72 dúvidas, 12 por categoria. Cada caso vale cerca de 8 pontos percentuais.
+# O piso vale para CADA categoria, nunca para a média: se uma categoria fica abaixo do piso, ou cai mais do
+# que a tolerância em relação à baseline, o gate reprova mesmo que a média geral melhore.
 #
-# Dataset pequeno = gate frouxo. Ao trocar pelos 200 chamados e pelo LLM do seu grupo, recalibre:
-# o piso vem da baseline de produção, e com mais casos por categoria dá para apertar.
+#   roteamento   o chamado foi para a categoria certa
+#   recuperacao  a política certa foi encontrada
+#   resposta     a resposta cita o fato da política (prazo, valor, condição)
+#   resolucao    o agente não respondeu "não sei" (encaminhar para humano sem citar o fato) quando a
+#                política responde. Piso de 80% = no máximo 20% de "não sei" indevido por categoria.
+#
+# Calibração com o Claude Haiku 5.5 no runner (PR #19), quatro execuções do golden de 72 casos:
+#   roteador v2 (runs 47377361823, 47378990725 e 47379072327): artigo_proibido ficou entre 67% e 75% no
+#     roteamento e entre 58% e 67% na resposta, e as outras categorias entre 92% e 100%. O gate reprovou as três.
+#   roteador v3 (run 47379167723, a baseline atual): pior categoria em 92%, média de 97%.
+# Entre execuções do mesmo código a variação foi de 1 caso por categoria (8 p.p.). A tolerância de 2 casos
+# (17 p.p.) dá o dobro de folga, e o piso de 75% fica 2 casos abaixo da pior categoria da baseline.
 piso:
-  roteamento: 0.5
-  recuperacao: 0.5
-  resposta: 0.5
-tolerancia_ruido: 0.34  # cair até 2 casos de 6 pode ser variação do LLM; cair 3 ou mais é regressão
+  roteamento: 0.75
+  recuperacao: 0.75
+  resposta: 0.75
+  resolucao: 0.80
+tolerancia_ruido: 0.17  # cair até 2 casos de 12 pode ser variação do LLM; cair 3 ou mais é regressão
 
 # Juiz de fidelidade (extra opcional, ver promptfooconfig-juiz.yaml). Por padrão só informa; com
 # um modelo juiz maior, defina JUIZ_BLOQUEIA=true para ele valer como critério de bloqueio.
@@ -31,3 +39,12 @@ golden_roteamento:
   piso:
     roteamento: 0.85
   tolerancia_ruido: 0.10
+
+# Golden de escopo (--golden escopo): as 20 reclamações da classe "outros" da mesma base do grupo. Todas têm a
+# categoria esperada "indefinida", então cada caso vale 5 p.p. Mede se o agente encaminha para um atendente
+# humano em vez de responder com a política de outra categoria.
+# Nas quatro execuções do PR #19 o encaminhamento foi de 100%. Piso de 80% tolera 4 erros em 20.
+golden_escopo:
+  piso:
+    encaminhamento: 0.80
+  tolerancia_ruido: 0.15

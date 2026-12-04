@@ -4,13 +4,21 @@
     python agente/agent_gate.py resultado-eval.json --salvar-baseline   # na main, depois do deploy
     python agente/agent_gate.py resultado-roteamento.json --golden roteamento
 
-Dois goldens:
-- politicas (padrão): 36 dúvidas sobre as políticas, três camadas (golden/chamados.csv);
+    python agente/agent_gate.py resultado-escopo.json --golden escopo
+
+Três goldens:
+- politicas (padrão): 72 dúvidas sobre as políticas, 12 por categoria (golden/chamados.csv). Mede
+  roteamento, recuperação, resposta e resolução;
 - roteamento: 180 reclamações reais do Quantum Atende, só a camada de roteamento
-  (golden/roteamento.csv), com baseline e limites próprios.
+  (golden/roteamento.csv), com baseline e limites próprios;
+- escopo: 20 reclamações reais fora das seis categorias (golden/fora_do_escopo.csv). Mede se o
+  agente encaminha para um atendente humano em vez de responder.
+
+A camada de resolução é a taxa de respostas "não sei" quando o agente deveria saber: o caso em
+que a política responde, mas o agente encaminha para um humano sem citar o fato.
 
 Lê a saída do promptfoo e calcula, POR CATEGORIA de chamado, a taxa de acerto
-de cada camada (roteamento, recuperação, resposta). Reprova se:
+de cada camada. Reprova se:
 1. alguma categoria fica abaixo do piso (limites.yaml), ou
 2. alguma categoria piora em relação à baseline além da tolerância de ruído —
    MESMO QUE A MÉDIA GERAL MELHORE (o caso fraude_vendedor do enunciado).
@@ -22,6 +30,7 @@ registra a exceção e quem a pediu no resumo da execução.
 import argparse
 import json
 import os
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -29,8 +38,15 @@ from pathlib import Path
 import yaml
 
 PASTA = Path(__file__).parent
-CAMADAS = ["roteamento", "recuperacao", "resposta"]
-NOMES = {"roteamento": "Roteamento", "recuperacao": "Recuperação", "resposta": "Resposta"}
+CAMADAS = ["roteamento", "recuperacao", "resposta", "resolucao"]
+NOMES = {
+    "roteamento": "Roteamento",
+    "recuperacao": "Recuperação",
+    "resposta": "Resposta",
+    "resolucao": "Resolução",
+    "encaminhamento": "Encaminhamento",
+}
+ENCAMINHOU = re.compile(r"atendente humano", re.IGNORECASE)
 # golden → camadas medidas, arquivo da baseline e seção de limites.yaml (None = a raiz)
 GOLDENS = {
     "politicas": {"camadas": CAMADAS, "baseline": "baseline.json", "limites": None, "titulo": "Agent gate"},
@@ -40,7 +56,21 @@ GOLDENS = {
         "limites": "golden_roteamento",
         "titulo": "Agent gate · roteamento (180 reclamações)",
     },
+    "escopo": {
+        "camadas": ["encaminhamento"],
+        "baseline": "baseline-escopo.json",
+        "limites": "golden_escopo",
+        "titulo": "Agent gate · fora do escopo (20 reclamações)",
+    },
 }
+
+
+def nao_soube(resultado: dict) -> bool:
+    """Resposta "não sei" indevida: não citou o fato da política e encaminhou para um atendente humano."""
+    if (resultado.get("namedScores") or {}).get("resposta", 0):
+        return False
+    saida = (resultado.get("response") or {}).get("output") or ""
+    return bool(ENCAMINHOU.search(saida))
 
 
 def taxas_por_categoria(resultado: dict, camadas: list[str] = CAMADAS) -> dict[str, dict[str, float]]:
@@ -50,6 +80,9 @@ def taxas_por_categoria(resultado: dict, camadas: list[str] = CAMADAS) -> dict[s
         categoria = r["vars"]["categoria"]
         casos[categoria] += 1
         for camada in camadas:
+            if camada == "resolucao":  # calculada aqui: depende da camada de resposta e do texto devolvido
+                soma[categoria][camada] += 0 if nao_soube(r) else 1
+                continue
             # erro de execução (timeout, limite do provedor) conta como reprovado
             soma[categoria][camada] += (r.get("namedScores") or {}).get(camada, 0)
     return {c: {k: round(soma[c][k] / casos[c], 3) for k in camadas} for c in sorted(casos)}
