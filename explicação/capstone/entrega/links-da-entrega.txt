@@ -1,0 +1,48 @@
+Projeto integrador cross Quantum Commerce - capítulo Deploy and CI/CD
+MBA AI Engineering (FIAP), turma 2AIER, disciplina DevOps para AI Engineering
+
+Grupo Tenho Medo de Grupos
+  Tiago da Silva Brilhante - RM 373145
+  Gabriel Moreira do Nascimento - RM 372936
+  Andrew Augusto Jungers da Silva - RM 373216
+  Getter Benedito de Matos Fernandes - RM 373056
+
+1. Repositório Git com a esteira de CI/CD rodando e o agente publicado
+   Repositório: https://github.com/tiagobrilhante/aie-devops-labs
+   Agente em staging (front, responde com Claude Haiku 5.5): https://agente-quantum-5786-staging.azurewebsites.net/front
+   Agente em produção (front, provedor simulado): https://agente-quantum-5786.azurewebsites.net/front
+   Saúde do agente (ambiente, commit, modelo e prompts): https://agente-quantum-5786.azurewebsites.net/
+   Esteira completa, do gate à produção: https://github.com/tiagobrilhante/aie-devops-labs/actions/workflows/cd-agente.yml
+   Deploy: Azure Web Apps, região brazilsouth, plano B1 Linux. Modelo: Claude Haiku 5.5 pela API da Anthropic.
+   As evidências foram coletadas com o Claude nos dois ambientes. Depois disso a produção voltou para o provedor
+   simulado, que não gera custo de LLM. O staging continua com o Claude, que é o modelo avaliado pelo agent gate.
+   Para usar outro provedor e outra chave: seção "Como rodar com o seu provedor e a sua chave" do README.
+
+2. Documento com GitOps, estratégia de rollout e book de métricas (PDF)
+   https://github.com/tiagobrilhante/aie-devops-labs/blob/main/explica%C3%A7%C3%A3o/capstone/entrega/Quantum-Commerce-Deploy-e-CICD.pdf
+
+3. Pitch gravado (5 minutos)
+   PREENCHER COM O LINK DA GRAVAÇÃO (Teams ou YouTube não listado)
+   Roteiro: https://github.com/tiagobrilhante/aie-devops-labs/blob/main/explica%C3%A7%C3%A3o/capstone/entrega/roteiro-do-pitch.md
+
+4. Evidências da execução
+   Prints e logs: https://github.com/tiagobrilhante/aie-devops-labs/tree/main/explica%C3%A7%C3%A3o/capstone/evidencias
+   Gate reprovando um problema real (golden novo, roteador v2): https://github.com/tiagobrilhante/aie-devops-labs/actions/runs/47377361823
+   Gate reprovando a regressão deliberada (PR #20): https://github.com/tiagobrilhante/aie-devops-labs/pull/20
+   Execução do gate que reprovou o PR #20: https://github.com/tiagobrilhante/aie-devops-labs/actions/runs/47382820388
+   Esteira completa com staging, aprovação e produção: https://github.com/tiagobrilhante/aie-devops-labs/actions/runs/47372591742
+   Promoção do roteador v3 para produção (PR #22): https://github.com/tiagobrilhante/aie-devops-labs/pull/22
+   Esteira da promoção, com aprovação manual: https://github.com/tiagobrilhante/aie-devops-labs/actions/runs/47392774928
+
+5. Prompts usados para gerar o plano de testes
+   Prompts: https://github.com/tiagobrilhante/aie-devops-labs/blob/main/explica%C3%A7%C3%A3o/capstone/plano-de-testes/prompts.md
+   Plano de testes: https://github.com/tiagobrilhante/aie-devops-labs/blob/main/explica%C3%A7%C3%A3o/capstone/plano-de-testes/README.md
+
+Pull requests do capstone
+   #17 Plano de testes gerado com IA e testes unitários
+   #18 CD no Azure com staging e produção, GitOps e front
+   #19 Golden ampliado, pisos por categoria e roteador v3
+   #20 Regressão deliberada, reprovada pelo gate (fechado sem merge)
+   #21 Agent gate como check obrigatório da main
+   #22 Promoção do roteador v3 para produção
+   #23 Produção de volta ao provedor simulado
