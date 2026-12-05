@@ -1,8 +1,9 @@
 # Aula 1 · Toda mudança pede revisão de um code owner.
-# Em dupla, liste os dois handles: o GitHub nunca pede revisão ao autor do PR.
-* @tiagobrilhante
+# Os quatro integrantes do grupo são code owners: o GitHub nunca pede revisão ao autor do PR, então quem
+# abre o pull request depende da aprovação de um dos outros três.
+* @tiagobrilhante @Gabriel22880033 @Andrew470-coder @Getterbmf
 
 # Áreas de maior risco têm regra explícita (Aulas 3 e 6)
-/agente/prompts/ @tiagobrilhante
-/gitops/overlays/producao/ @tiagobrilhante
-/gitops/producao/ @tiagobrilhante
+/agente/prompts/ @tiagobrilhante @Gabriel22880033 @Andrew470-coder @Getterbmf
+/gitops/overlays/producao/ @tiagobrilhante @Gabriel22880033 @Andrew470-coder @Getterbmf
+/gitops/producao/ @tiagobrilhante @Gabriel22880033 @Andrew470-coder @Getterbmf
