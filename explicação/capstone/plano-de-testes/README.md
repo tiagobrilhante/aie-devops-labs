@@ -1,5 +1,8 @@
 # Plano de testes do agente
 
+> **Nota.** Este plano foi escrito antes do PR #19. O golden de políticas tinha 36 dúvidas na época e hoje tem 72
+> (12 por categoria).
+
 Plano gerado com IA, como pede o enunciado. Os prompts estão em [`prompts.md`](prompts.md). O plano tem duas partes:
 os testes unitários, que rodam sem LLM em todo pull request, e os evals, que rodam com o LLM de verdade e alimentam o
 agent gate.
