@@ -21,8 +21,8 @@ Grupo Tenho Medo de Grupos
 2. Documento com GitOps, estratégia de rollout e book de métricas (PDF)
    https://github.com/tiagobrilhante/aie-devops-labs/blob/main/explica%C3%A7%C3%A3o/capstone/entrega/Quantum-Commerce-Deploy-e-CICD.pdf
 
-3. Pitch gravado (5 minutos)
-   PREENCHER COM O LINK DA GRAVAÇÃO (Teams ou YouTube não listado)
+3. Pitch gravado
+   https://youtu.be/NfnfK_fpxdE (YouTube, não listado)
    Roteiro: https://github.com/tiagobrilhante/aie-devops-labs/blob/main/explica%C3%A7%C3%A3o/capstone/entrega/roteiro-do-pitch.md
 
 4. Evidências da execução
@@ -46,3 +46,9 @@ Pull requests do capstone
    #21 Agent gate como check obrigatório da main
    #22 Promoção do roteador v3 para produção
    #23 Produção de volta ao provedor simulado
+   #24 Documento, roteiro do pitch, links e evidências
+   #25 Os quatro integrantes como code owners
+   #26 README do capstone atualizado (primeiro PR aprovado por outros integrantes)
+   #27 Sugestões de revisão do documento (Andrew)
+   #28 Apontamentos de observabilidade, qualidade de dados e revisão das seções 2 e 3 (Getter)
+   #29 Revisão final: documento com as sugestões dos PRs #27 e #28, link do pitch e roteiros
